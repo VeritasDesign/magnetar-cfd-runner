@@ -1,0 +1,59 @@
+name: PR001 planar valve
+on:
+  push:
+    paths: ['.github/workflows/pr001.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      matrix:
+        direction: [forward, reverse]
+        variant: [base, halfstep, refined]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Karthik-Rajgopal/Tesla-Valve-CFD-Simulations
+          ref: 60996c0495842e04c82df6472cbf350acb4def8c
+          path: upstream
+      - name: Mesh verification and passive transient solve
+        shell: bash
+        run: |
+          set -eo pipefail
+          mkdir receipt
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends openfoam openfoam-examples python3-shapely
+          foam_env=$(dpkg-query -L openfoam | sed -n '/\/etc\/bashrc$/{p;q;}' ) || true
+          set +e
+          source "$foam_env"
+          set -e
+          tutorial=$(dpkg-query -L openfoam-examples | grep '/icoFoam/cavity/cavity/system/controlDict$' | head -1) || true
+          cp -r "$(dirname "$(dirname "$tutorial")")" case
+          donor=$(find upstream -path '*TeslaValve-2-main*/constant/polyMesh/boundary' | head -1)
+          test -s "$donor"
+          rm -rf case/constant/polyMesh
+          cp -r "$(dirname "$donor")" case/constant/polyMesh
+          dpkg-query -W openfoam > receipt/version.txt
+          dt=.005
+          if [[ "${{ matrix.variant }}" != base ]]; then dt=.0025; fi
+          /usr/bin/python3 pr001/configure.py ${{ matrix.direction }} "$dt" | tee receipt/source.json
+          if [[ "${{ matrix.variant }}" == refined ]]; then
+            refineMesh -case case -all -overwrite > receipt/refine.log
+          fi
+          /usr/bin/python3 pr001/configure.py ${{ matrix.direction }} "$dt" | tee receipt/geometry.json
+          checkMesh -case case | tee receipt/mesh.log
+          grep -q 'Mesh OK' receipt/mesh.log
+          icoFoam -case case > receipt/solver.log 2>&1
+          grep -qx End receipt/solver.log
+          cp -r case/postProcessing receipt/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr001-${{ matrix.direction }}-${{ matrix.variant }}
+          path: receipt/
+          retention-days: 7
