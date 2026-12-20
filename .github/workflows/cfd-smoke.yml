@@ -20,6 +20,13 @@ jobs:
           dpkg-query -W openfoam openfoam-examples | tee receipt/packages.txt
       - name: Mesh and solve the packaged lid-driven cavity
         run: |
+          dpkg-query -L openfoam > receipt/openfoam-package-files.txt
+          foam_env=$(awk '/\/etc\/bashrc$/ { print; exit }' receipt/openfoam-package-files.txt)
+          test -n "$foam_env"
+          set +e
+          source "$foam_env"
+          set -e
+          foamDictionary -help > /dev/null
           case_file=$(dpkg-query -L openfoam-examples | awk '/\/icoFoam\/cavity\/cavity\/system\/controlDict$/ { print; exit }')
           test -n "$case_file"
           case_dir=$(dirname "$(dirname "$case_file")")
