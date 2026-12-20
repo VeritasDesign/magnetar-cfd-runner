@@ -53,4 +53,4 @@ func=""
 for name in ("inlet","outlet"):
     for field,op in (("p","areaAverage"),("phi","sum")):
         func+=f"{name}_{field} {{ type surfaceFieldValue; libs (fieldFunctionObjects); writeControl timeStep; writeInterval 100; regionType patch; name {name}; operation {op}; fields ({field}); writeFields false; }}"
-dictionary("system/controlDict",f"application icoFoam; startFrom startTime; startTime 0; stopAt endTime; endTime 40; deltaT {sys.argv[2]}; writeControl runTime; writeInterval 40; writeFormat ascii; writePrecision 12; timeFormat general; timePrecision 8; runTimeModifiable false; functions {{ {func} }}")
+dictionary("system/controlDict",f"application icoFoam; startFrom startTime; startTime 0; stopAt endTime; endTime 40; deltaT {sys.argv[2]}; writeControl runTime; writeInterval 2; writeFormat ascii; writePrecision 12; timeFormat general; timePrecision 8; runTimeModifiable false; ")
